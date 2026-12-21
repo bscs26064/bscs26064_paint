@@ -1,9 +1,11 @@
+// bscs26064
 #ifndef DISPLAY_HELPER_H
 #define DISPLAY_HELPER_H
 
 #include "picture.h"
 
-struct Position {
+struct Position
+{
     int x;
     int y;
 };
@@ -17,7 +19,7 @@ struct Position {
 // times per second. Returns false once the window is closed (X button or
 // close_display()). Use it as the condition of your main loop:
 //     while (display(img, 60)) { ... }
-bool display(Picture& img, int fps = 60);
+bool display(Picture &img, int fps = 60);
 
 // Closes the window. After this, display() returns false.
 void close_display();
@@ -26,26 +28,25 @@ void close_display();
 // Mouse
 // ---------------------------------------------------------------------------
 
-Position get_mouse_pos();          // mouse position in picture coordinates
+Position get_mouse_pos(); // mouse position in picture coordinates
 
-bool is_mouse_left_down();         // true in every frame while the button is held
+bool is_mouse_left_down(); // true in every frame while the button is held
 bool is_mouse_right_down();
-bool is_mouse_left_pressed();      // true only in the one frame the button goes down
+bool is_mouse_left_pressed(); // true only in the one frame the button goes down
 bool is_mouse_right_pressed();
 
 // ---------------------------------------------------------------------------
 // Keyboard  (key codes: see the table below, or use 'A'..'Z', '0'..'9')
 // ---------------------------------------------------------------------------
 
-bool is_key_down(int key_code);     // true in every frame while the key is held
-bool is_key_pressed(int key_code);  // true only in the one frame the key goes down
+bool is_key_down(int key_code);    // true in every frame while the key is held
+bool is_key_pressed(int key_code); // true only in the one frame the key goes down
 
 // ---------------------------------------------------------------------------
 // Time
 // ---------------------------------------------------------------------------
 
-double get_time();                  // seconds since the window was opened
-
+double get_time(); // seconds since the window was opened
 
 /*
 Key code table for is_key_down / is_key_pressed.
@@ -82,6 +83,5 @@ Note: Esc does NOT close the window; handle it yourself if you want.
  * H                |   72 | Insert       |  260 | Keypad 0     |  320 |                  |
  * I                |   73 | Delete       |  261 | Keypad 1     |  321 |                  |
  */
-
 
 #endif // DISPLAY_HELPER_H
