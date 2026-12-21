@@ -30,6 +30,16 @@ int main()
             cout << "Image is now " << img.W << "x" << img.H << "\n";
         }
 
+        if (is_key_pressed('C'))
+        {
+            int percent;
+            cout << "Scale by percent (50 = half, 200 = double): ";
+            cin >> percent;
+            cin.ignore(1000, '\n');
+            scale(img, percent);
+            cout << "Image is now " << img.W << "x" << img.H << "\n";
+        }
+
         // is_mouse_left_pressed: true only in the one frame the button goes down
         if (is_mouse_left_pressed())
         {

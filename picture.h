@@ -97,6 +97,41 @@ void stretch(Picture &img, int newW, int newH)
     }
 }
 // scale
+void scale(Picture &img, int percent)
+{
+    if (percent < 1)
+        percent = 1;
+    int newW = img.W * percent / 100;
+    int newH = img.H * percent / 100;
+    if (newW > 1000 || newH > 1000)
+    {
+        if (newW >= newH)
+        {
+            newH = newH * 1000 / newW;
+            newW = 1000;
+        }
+        else
+        {
+            newW = newW * 1000 / newH;
+            newH = 1000;
+        }
+    }
+    if (newW < 100 || newH < 100)
+    {
+        if (newW <= newH)
+        {
+            newH = newH * 100 / newW;
+            newW = 100;
+        }
+        else
+        {
+            newW = newW * 100 / newH;
+            newH = 100;
+        }
+    }
+
+    stretch(img, newW, newH);
+}
 // crop
 // border
 // frame
