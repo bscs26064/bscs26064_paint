@@ -20,6 +20,16 @@ int main()
             close_display(); // display() returns false next time, so the loop ends
         }
 
+        if (is_key_pressed('S'))
+        {
+            int w, h;
+            cout << "Stretch to (width height), e.g. 400 300: ";
+            cin >> w >> h;
+            cin.ignore(1000, '\n');
+            stretch(img, w, h);
+            cout << "Image is now " << img.W << "x" << img.H << "\n";
+        }
+
         // is_mouse_left_pressed: true only in the one frame the button goes down
         if (is_mouse_left_pressed())
         {
