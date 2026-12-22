@@ -282,6 +282,84 @@ void border(Picture &img, int thickness, int r, int g, int b)
     }
 }
 // frame
+bool frame(Picture &img, int thickness, int r, int g, int b)
+{
+    if (thickness < 1)
+        thickness = 1;
+    int biggest = img.W > img.H ? img.W : img.H;
+    int maxT = (1000 - biggest) / 2;
+    if (maxT < 1)
+        return false;
+    if (thickness > maxT)
+        thickness = maxT;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    int oldW = img.W;
+    int oldH = img.H;
+    int newW = oldW + 2 * thickness;
+    int newH = oldH + 2 * thickness;
+    int y = oldH - 1;
+    while (y >= 0)
+    {
+        int x = oldW - 1;
+        while (x >= 0)
+        {
+            int c = 0;
+            while (c < 3)
+            {
+                img.pic[y + thickness][x + thickness][c] = img.pic[y][x][c];
+                c++;
+            }
+            x--;
+        }
+        y--;
+    }
+
+    img.W = newW;
+    img.H = newH;
+    y = 0;
+    while (y < newH)
+    {
+        int x = 0;
+        while (x < newW)
+        {
+            bool inFrame = (x < thickness || x >= newW - thickness ||
+                            y < thickness || y >= newH - thickness);
+            if (inFrame)
+            {
+                bool nearPicture = (x >= thickness - 2 && x < newW - thickness + 2 &&
+                                    y >= thickness - 2 && y < newH - thickness + 2);
+                if (nearPicture)
+                {
+                    img.pic[y][x][0] = r / 2;
+                    img.pic[y][x][1] = g / 2;
+                    img.pic[y][x][2] = b / 2;
+                }
+                else
+                {
+                    img.pic[y][x][0] = r;
+                    img.pic[y][x][1] = g;
+                    img.pic[y][x][2] = b;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+    return true;
+}
 // mirror
 // text
 // shape

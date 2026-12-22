@@ -75,6 +75,27 @@ int main()
             cin.ignore(1000, '\n');
         }
 
+        if (is_key_pressed('F'))
+        {
+            int t, r, g, b;
+            cout << "Frame: thickness red green blue (e.g. 30 139 69 19): ";
+            cin >> t >> r >> g >> b;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type four numbers.\n";
+            }
+            else if (frame(img, t, r, g, b))
+            {
+                cout << "Image is now " << img.W << "x" << img.H << "\n";
+            }
+            else
+            {
+                cout << "No room for a frame (max 1000x1000)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
         // is_mouse_left_pressed: true only in the one frame the button goes down
         if (is_mouse_left_pressed())
         {
