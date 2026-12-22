@@ -20,6 +20,21 @@ int main()
             close_display(); // display() returns false next time, so the loop ends
         }
 
+        if (is_key_pressed('O'))
+        {
+            char name[200];
+            cout << "Enter BMP file name (e.g. photo.bmp): ";
+            cin.getline(name, 200);
+            if (load_bmp(img, name))
+            {
+                cout << "Loaded " << name << " (" << img.W << "x" << img.H << ")\n";
+            }
+            else
+            {
+                cout << "Could not load " << name << " (needs a 24-bit BMP, max 1000x1000)\n";
+            }
+        }
+
         if (is_key_pressed('S'))
         {
             int w, h;

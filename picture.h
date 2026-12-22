@@ -1,4 +1,5 @@
 // bscs26064
+#include <fstream>
 #ifndef PICTURE_H
 #define PICTURE_H
 
@@ -37,6 +38,64 @@ void new_canvas(Picture &img, int width, int height, int r, int g, int b)
         }
         y++;
     }
+}
+
+// Function to load bmp image
+bool load_bmp(Picture &img, const char *filename)
+{
+    std::ifstream file(filename, std::ios::binary);
+    if (!file)
+        return false;
+    unsigned char h[54];
+    file.read(reinterpret_cast<char *>(h), 54);
+    if (!file)
+        return false;
+    if (h[0] != 'B' || h[1] != 'M')
+        return false;
+
+    int dataOffset = h[10] | (h[11] << 8) | (h[12] << 16) | (h[13] << 24);
+    int width = h[18] | (h[19] << 8) | (h[20] << 16) | (h[21] << 24);
+    int height = h[22] | (h[23] << 8) | (h[24] << 16) | (h[25] << 24);
+    int bitsPerPixel = h[28] | (h[29] << 8);
+    int compression = h[30] | (h[31] << 8) | (h[32] << 16) | (h[33] << 24);
+
+    if (bitsPerPixel != 24 || compression != 0)
+        return false;
+
+    bool bottomUp = true;
+    if (height < 0)
+    {
+        height = -height;
+        bottomUp = false;
+    }
+    if (width <= 0 || height <= 0 || width > 1000 || height > 1000)
+        return false;
+    int rowSize = ((width * 3 + 3) / 4) * 4;
+
+    unsigned char row[3000];
+    int i = 0;
+    while (i < height)
+    {
+        file.seekg(dataOffset + i * rowSize, std::ios::beg);
+        file.read(reinterpret_cast<char *>(row), rowSize);
+        if (!file)
+            return false;
+
+        int y = bottomUp ? (height - 1 - i) : i;
+        int x = 0;
+        while (x < width)
+        {
+            img.pic[y][x][0] = row[x * 3 + 2];
+            img.pic[y][x][1] = row[x * 3 + 1];
+            img.pic[y][x][2] = row[x * 3];
+            x++;
+        }
+        i++;
+    }
+
+    img.W = width;
+    img.H = height;
+    return true;
 }
 
 // Required function names (students choose parameters)
