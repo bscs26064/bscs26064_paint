@@ -57,6 +57,24 @@ int main()
             cout << "Image is now " << img.W << "x" << img.H << "\n";
         }
 
+        if (is_key_pressed('B'))
+        {
+            int t, r, g, b;
+            cout << "Border: thickness red green blue (e.g. 10 255 0 0): ";
+            cin >> t >> r >> g >> b;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type four numbers.\n";
+            }
+            else
+            {
+                border(img, t, r, g, b);
+                cout << "Border added\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
         // is_mouse_left_pressed: true only in the one frame the button goes down
         if (is_mouse_left_pressed())
         {

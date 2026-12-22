@@ -243,6 +243,44 @@ void crop(Picture &img, int x1, int y1, int x2, int y2)
     img.H = newH;
 }
 // border
+void border(Picture &img, int thickness, int r, int g, int b)
+{
+    if (thickness < 1)
+        thickness = 1;
+    int maxT = (img.W < img.H ? img.W : img.H) / 2;
+    if (thickness > maxT)
+        thickness = maxT;
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    int y = 0;
+    while (y < img.H)
+    {
+        int x = 0;
+        while (x < img.W)
+        {
+            if (x < thickness || x >= img.W - thickness ||
+                y < thickness || y >= img.H - thickness)
+            {
+                img.pic[y][x][0] = r;
+                img.pic[y][x][1] = g;
+                img.pic[y][x][2] = b;
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // frame
 // mirror
 // text
