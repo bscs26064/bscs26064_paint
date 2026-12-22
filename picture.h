@@ -192,6 +192,56 @@ void scale(Picture &img, int percent)
     stretch(img, newW, newH);
 }
 // crop
+void crop(Picture &img, int x1, int y1, int x2, int y2)
+{
+    if (x1 > x2)
+    {
+        int t = x1;
+        x1 = x2;
+        x2 = t;
+    }
+    if (y1 > y2)
+    {
+        int t = y1;
+        y1 = y2;
+        y2 = t;
+    }
+
+    if (x1 < 0)
+        x1 = 0;
+    if (y1 < 0)
+        y1 = 0;
+    if (x2 >= img.W)
+        x2 = img.W - 1;
+    if (y2 >= img.H)
+        y2 = img.H - 1;
+
+    int newW = x2 - x1 + 1;
+    int newH = y2 - y1 + 1;
+
+    if (newW < 100 || newH < 100)
+        return;
+
+    int y = 0;
+    while (y < newH)
+    {
+        int x = 0;
+        while (x < newW)
+        {
+            int c = 0;
+            while (c < 3)
+            {
+                img.pic[y][x][c] = img.pic[y + y1][x + x1][c];
+                c++;
+            }
+            x++;
+        }
+        y++;
+    }
+
+    img.W = newW;
+    img.H = newH;
+}
 // border
 // frame
 // mirror

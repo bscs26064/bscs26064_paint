@@ -9,6 +9,8 @@ Picture img; // You can load any bmp image into this Picture struct and display(
 int main()
 {
     new_canvas(img, 800, 600, 255, 255, 255);
+    bool cropping = false;
+    Position cropStart = {-1, -1};
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -64,7 +66,7 @@ int main()
         }
 
         // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down())
+        if (is_mouse_left_down() && !cropping)
         {
             Position pos = get_mouse_pos();
 
@@ -86,6 +88,38 @@ int main()
                     dx++;
                 }
                 dy++;
+            }
+        }
+
+        if (is_key_pressed('X'))
+        {
+            cropping = true;
+            cropStart.x = -1;
+            cout << "Crop: click the first corner, then the opposite corner (Esc cancels)\n";
+        }
+
+        if (cropping && is_key_pressed(256))
+        {
+            cropping = false;
+            cout << "Crop cancelled\n";
+        }
+
+        if (cropping && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (cropStart.x == -1)
+                {
+                    cropStart = p;
+                    cout << "First corner set at " << p.x << ", " << p.y << "\n";
+                }
+                else
+                {
+                    crop(img, cropStart.x, cropStart.y, p.x, p.y);
+                    cout << "Image is now " << img.W << "x" << img.H << "\n";
+                    cropping = false;
+                }
             }
         }
     }
