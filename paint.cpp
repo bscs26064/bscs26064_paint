@@ -11,6 +11,9 @@ int main()
     new_canvas(img, 800, 600, 255, 255, 255);
     bool cropping = false;
     Position cropStart = {-1, -1};
+    bool placingText = false;
+    char pendingText[200];
+    int textSize = 3, textR = 0, textG = 0, textB = 0;
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -20,6 +23,39 @@ int main()
         if (is_key_pressed('Q'))
         {
             close_display(); // display() returns false next time, so the loop ends
+        }
+
+        if (is_key_pressed('T'))
+        {
+            cout << "Text settings: size red green blue (e.g. 3 0 0 0): ";
+            cin >> textSize >> textR >> textG >> textB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cin.ignore(1000, '\n');
+                cout << "Please type four numbers.\n";
+            }
+            else
+            {
+                cin.ignore(1000, '\n');
+                cout << "Type your text: ";
+                cin.getline(pendingText, 200);
+                placingText = true;
+                cout << "Click where the text should start (Esc cancels)\n";
+            }
+        }
+
+        if (placingText && is_key_pressed(256))
+        {
+            placingText = false;
+            cout << "Text cancelled\n";
+        }
+
+        if (placingText && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            text(img, pendingText, p.x, p.y, textSize, textR, textG, textB);
+            placingText = false;
         }
 
         if (is_key_pressed('M'))
@@ -117,7 +153,7 @@ int main()
         }
 
         // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down() && !cropping)
+        if (is_mouse_left_down() && !cropping && !placingText)
         {
             Position pos = get_mouse_pos();
 
