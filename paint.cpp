@@ -22,6 +22,18 @@ int main()
             close_display(); // display() returns false next time, so the loop ends
         }
 
+        if (is_key_pressed('M'))
+        {
+            mirror(img, true);
+            cout << "Mirrored left-right\n";
+        }
+
+        if (is_key_pressed('V'))
+        {
+            mirror(img, false);
+            cout << "Flipped top-bottom\n";
+        }
+
         if (is_key_pressed('O'))
         {
             char name[200];

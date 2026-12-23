@@ -361,6 +361,53 @@ bool frame(Picture &img, int thickness, int r, int g, int b)
     return true;
 }
 // mirror
+void mirror(Picture &img, bool horizontal)
+{
+    if (horizontal)
+    {
+        int y = 0;
+        while (y < img.H)
+        {
+            int x = 0;
+            while (x < img.W / 2)
+            {
+                int opp = img.W - 1 - x;
+                int c = 0;
+                while (c < 3)
+                {
+                    unsigned char t = img.pic[y][x][c];
+                    img.pic[y][x][c] = img.pic[y][opp][c];
+                    img.pic[y][opp][c] = t;
+                    c++;
+                }
+                x++;
+            }
+            y++;
+        }
+    }
+    else
+    {
+        int y = 0;
+        while (y < img.H / 2)
+        {
+            int opp = img.H - 1 - y;
+            int x = 0;
+            while (x < img.W)
+            {
+                int c = 0;
+                while (c < 3)
+                {
+                    unsigned char t = img.pic[y][x][c];
+                    img.pic[y][x][c] = img.pic[opp][x][c];
+                    img.pic[opp][x][c] = t;
+                    c++;
+                }
+                x++;
+            }
+            y++;
+        }
+    }
+}
 // text
 // shape
 // rectangle
