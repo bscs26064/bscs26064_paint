@@ -608,7 +608,118 @@ void shape(Picture &img, int cx, int cy, int radius, int sides, bool filled, int
     }
 }
 // rectangle
+void rectangle(Picture &img, int x1, int y1, int x2, int y2, bool filled, int thickness, int r, int g, int b)
+{
+    if (x1 > x2)
+    {
+        int t = x1;
+        x1 = x2;
+        x2 = t;
+    }
+    if (y1 > y2)
+    {
+        int t = y1;
+        y1 = y2;
+        y2 = t;
+    }
+
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+    int startY = y1 < 0 ? 0 : y1;
+    int endY = y2 >= img.H ? img.H - 1 : y2;
+    int startX = x1 < 0 ? 0 : x1;
+    int endX = x2 >= img.W ? img.W - 1 : x2;
+
+    int y = startY;
+    while (y <= endY)
+    {
+        int x = startX;
+        while (x <= endX)
+        {
+            bool onEdge = (x < x1 + thickness || x > x2 - thickness ||
+                           y < y1 + thickness || y > y2 - thickness);
+            if (filled || onEdge)
+            {
+                img.pic[y][x][0] = r;
+                img.pic[y][x][1] = g;
+                img.pic[y][x][2] = b;
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // circle
+void circle(Picture &img, int cx, int cy, int radius, bool filled, int thickness, int r, int g, int b)
+{
+    if (radius < 1)
+        return;
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    int x1 = cx - radius;
+    int x2 = cx + radius;
+    int y1 = cy - radius;
+    int y2 = cy + radius;
+    if (x1 < 0)
+        x1 = 0;
+    if (y1 < 0)
+        y1 = 0;
+    if (x2 >= img.W)
+        x2 = img.W - 1;
+    if (y2 >= img.H)
+        y2 = img.H - 1;
+
+    int outer = radius * radius;
+    int innerR = radius - thickness;
+    int inner = innerR > 0 ? innerR * innerR : -1;
+
+    int y = y1;
+    while (y <= y2)
+    {
+        int x = x1;
+        while (x <= x2)
+        {
+            int dx = x - cx;
+            int dy = y - cy;
+            int d = dx * dx + dy * dy;
+            if (d <= outer && (filled || d >= inner))
+            {
+                img.pic[y][x][0] = r;
+                img.pic[y][x][1] = g;
+                img.pic[y][x][2] = b;
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // triangle
 // arc
 // line

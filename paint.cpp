@@ -18,6 +18,14 @@ int main()
     Position shapeCentre = {-1, -1};
     int shapeSides = 5, shapeFilled = 1, shapeThick = 3;
     int shapeR = 0, shapeG = 0, shapeB = 0;
+    bool placingRect = false;
+    Position rectStart = {-1, -1};
+    int rectFilled = 0, rectThick = 3;
+    int rectR = 0, rectG = 0, rectB = 0;
+    bool placingCircle = false;
+    Position circleCentre = {-1, -1};
+    int circleFilled = 0, circleThick = 3;
+    int circleR = 0, circleG = 0, circleB = 0;
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -46,6 +54,93 @@ int main()
                 cin.getline(pendingText, 200);
                 placingText = true;
                 cout << "Click where the text should start (Esc cancels)\n";
+            }
+        }
+
+        if (is_key_pressed('K'))
+        {
+            cout << "Circle: filled(1/0) thickness red green blue (e.g. 0 3 0 0 255): ";
+            cin >> circleFilled >> circleThick >> circleR >> circleG >> circleB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type five numbers.\n";
+            }
+            else
+            {
+                placingCircle = true;
+                circleCentre.x = -1;
+                cout << "Click the centre, then click any point on the edge (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingCircle && is_key_pressed(256))
+        {
+            placingCircle = false;
+            cout << "Circle cancelled\n";
+        }
+
+        if (placingCircle && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (circleCentre.x == -1)
+                {
+                    circleCentre = p;
+                }
+                else
+                {
+                    double dx = p.x - circleCentre.x;
+                    double dy = p.y - circleCentre.y;
+                    int radius = (int)sqrt(dx * dx + dy * dy);
+                    circle(img, circleCentre.x, circleCentre.y, radius,
+                           circleFilled == 1, circleThick, circleR, circleG, circleB);
+                    placingCircle = false;
+                }
+            }
+        }
+
+        if (is_key_pressed('R'))
+        {
+            cout << "Rectangle: filled(1/0) thickness red green blue (e.g. 0 3 255 0 0): ";
+            cin >> rectFilled >> rectThick >> rectR >> rectG >> rectB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type five numbers.\n";
+            }
+            else
+            {
+                placingRect = true;
+                rectStart.x = -1;
+                cout << "Click the first corner, then the opposite corner (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingRect && is_key_pressed(256))
+        {
+            placingRect = false;
+            cout << "Rectangle cancelled\n";
+        }
+
+        if (placingRect && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (rectStart.x == -1)
+                {
+                    rectStart = p;
+                }
+                else
+                {
+                    rectangle(img, rectStart.x, rectStart.y, p.x, p.y,
+                              rectFilled == 1, rectThick, rectR, rectG, rectB);
+                    placingRect = false;
+                }
             }
         }
 
@@ -203,7 +298,7 @@ int main()
         }
 
         // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down() && !cropping && !placingText)
+        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle)
         {
             Position pos = get_mouse_pos();
 
