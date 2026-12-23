@@ -1,5 +1,6 @@
 // bscs26064
 #include <fstream>
+#include <cmath>
 #ifndef PICTURE_H
 #define PICTURE_H
 
@@ -528,6 +529,84 @@ void text(Picture &img, const char *str, int x, int y, int size, int r, int g, i
     }
 }
 // shape
+void shape(Picture &img, int cx, int cy, int radius, int sides, bool filled, int thickness, int r, int g, int b)
+{
+    if (radius < 1)
+        return;
+    if (sides < 3)
+        sides = 3;
+    if (sides > 20)
+        sides = 20;
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    const double PI = 3.14159265358979;
+    double vx[20];
+    double vy[20];
+    int k = 0;
+    while (k < sides)
+    {
+        double angle = -PI / 2 + 2 * PI * k / sides;
+        vx[k] = cx + radius * cos(angle);
+        vy[k] = cy + radius * sin(angle);
+        k++;
+    }
+    int x1 = cx - radius;
+    int x2 = cx + radius;
+    int y1 = cy - radius;
+    int y2 = cy + radius;
+    if (x1 < 0)
+        x1 = 0;
+    if (y1 < 0)
+        y1 = 0;
+    if (x2 >= img.W)
+        x2 = img.W - 1;
+    if (y2 >= img.H)
+        y2 = img.H - 1;
+
+    int y = y1;
+    while (y <= y2)
+    {
+        int x = x1;
+        while (x <= x2)
+        {
+            double minD = 1e9;
+            int e = 0;
+            while (e < sides)
+            {
+                int next = (e + 1) % sides;
+                double ex = vx[next] - vx[e];
+                double ey = vy[next] - vy[e];
+                double len = sqrt(ex * ex + ey * ey);
+                double d = (ex * (y - vy[e]) - ey * (x - vx[e])) / len;
+                if (d < minD)
+                    minD = d;
+                e++;
+            }
+            if (minD >= 0 && (filled || minD < thickness))
+            {
+                img.pic[y][x][0] = r;
+                img.pic[y][x][1] = g;
+                img.pic[y][x][2] = b;
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // rectangle
 // circle
 // triangle

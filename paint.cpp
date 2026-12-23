@@ -14,6 +14,10 @@ int main()
     bool placingText = false;
     char pendingText[200];
     int textSize = 3, textR = 0, textG = 0, textB = 0;
+    bool placingShape = false;
+    Position shapeCentre = {-1, -1};
+    int shapeSides = 5, shapeFilled = 1, shapeThick = 3;
+    int shapeR = 0, shapeG = 0, shapeB = 0;
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -42,6 +46,52 @@ int main()
                 cin.getline(pendingText, 200);
                 placingText = true;
                 cout << "Click where the text should start (Esc cancels)\n";
+            }
+        }
+
+        if (is_key_pressed('P'))
+        {
+            cout << "Shape: sides filled(1/0) thickness red green blue (e.g. 6 1 3 255 0 0): ";
+            cin >> shapeSides >> shapeFilled >> shapeThick >> shapeR >> shapeG >> shapeB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type six numbers.\n";
+            }
+            else
+            {
+                placingShape = true;
+                shapeCentre.x = -1;
+                cout << "Click the centre, then click where a corner should be (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingShape && is_key_pressed(256))
+        {
+            placingShape = false;
+            cout << "Shape cancelled\n";
+        }
+
+        if (placingShape && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (shapeCentre.x == -1)
+                {
+                    shapeCentre = p;
+                }
+                else
+                {
+                    double dx = p.x - shapeCentre.x;
+                    double dy = p.y - shapeCentre.y;
+                    int radius = (int)sqrt(dx * dx + dy * dy);
+                    shape(img, shapeCentre.x, shapeCentre.y, radius,
+                          shapeSides, shapeFilled == 1, shapeThick,
+                          shapeR, shapeG, shapeB);
+                    placingShape = false;
+                }
             }
         }
 
