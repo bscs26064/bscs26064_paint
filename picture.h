@@ -805,7 +805,134 @@ void triangle(Picture &img, int x1, int y1, int x2, int y2, int x3, int y3, bool
     }
 }
 // arc
+void arc(Picture &img, int cx, int cy, int radius, int startDeg, int endDeg, int thickness, int r, int g, int b)
+{
+    if (radius < 1)
+        return;
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    startDeg = ((startDeg % 360) + 360) % 360;
+    endDeg = ((endDeg % 360) + 360) % 360;
+    int span = endDeg - startDeg;
+    if (span <= 0)
+        span += 360;
+
+    const double PI = 3.14159265358979;
+    int x1 = cx - radius;
+    int x2 = cx + radius;
+    int y1 = cy - radius;
+    int y2 = cy + radius;
+    if (x1 < 0)
+        x1 = 0;
+    if (y1 < 0)
+        y1 = 0;
+    if (x2 >= img.W)
+        x2 = img.W - 1;
+    if (y2 >= img.H)
+        y2 = img.H - 1;
+
+    int outer = radius * radius;
+    int innerR = radius - thickness;
+    int inner = innerR > 0 ? innerR * innerR : -1;
+
+    int y = y1;
+    while (y <= y2)
+    {
+        int x = x1;
+        while (x <= x2)
+        {
+            int dx = x - cx;
+            int dy = y - cy;
+            int d = dx * dx + dy * dy;
+
+            if (d <= outer && d >= inner)
+            {
+                double ang = atan2((double)(-dy), (double)dx) * 180.0 / PI;
+                if (ang < 0)
+                    ang += 360;
+                double from = ang - startDeg;
+                if (from < 0)
+                    from += 360;
+
+                if (from <= span)
+                {
+                    img.pic[y][x][0] = r;
+                    img.pic[y][x][1] = g;
+                    img.pic[y][x][2] = b;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // line
+void line(Picture &img, int x1, int y1, int x2, int y2, int thickness, int r, int g, int b)
+{
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+    int dx = x2 - x1;
+    int dy = y2 - y1;
+    int adx = dx < 0 ? -dx : dx;
+    int ady = dy < 0 ? -dy : dy;
+    int steps = adx > ady ? adx : ady;
+
+    int half = thickness / 2;
+
+    int i = 0;
+    while (i <= steps)
+    {
+        int x = steps == 0 ? x1 : x1 + (int)((double)dx * i / steps + (dx < 0 ? -0.5 : 0.5));
+        int y = steps == 0 ? y1 : y1 + (int)((double)dy * i / steps + (dy < 0 ? -0.5 : 0.5));
+
+        int by = -half;
+        while (by < thickness - half)
+        {
+            int bx = -half;
+            while (bx < thickness - half)
+            {
+                int px = x + bx;
+                int py = y + by;
+                if (px >= 0 && px < img.W && py >= 0 && py < img.H)
+                {
+                    img.pic[py][px][0] = r;
+                    img.pic[py][px][1] = g;
+                    img.pic[py][px][2] = b;
+                }
+                bx++;
+            }
+            by++;
+        }
+        i++;
+    }
+}
 // read_number
 // tint
 // grey

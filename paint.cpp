@@ -31,6 +31,14 @@ int main()
     int triCount = 0;
     int triFilled = 0, triThick = 3;
     int triR = 0, triG = 0, triB = 0;
+    bool placingArc = false;
+    Position arcCentre = {-1, -1};
+    int arcStart = 0, arcEnd = 180, arcThick = 3;
+    int arcR = 0, arcG = 0, arcB = 0;
+    bool placingLine = false;
+    Position lineStart = {-1, -1};
+    int lineThick = 3;
+    int lineR = 0, lineG = 0, lineB = 0;
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -78,6 +86,93 @@ int main()
                 cout << "Click the three corners (Esc cancels)\n";
             }
             cin.ignore(1000, '\n');
+        }
+
+        if (is_key_pressed('L'))
+        {
+            cout << "Line: thickness red green blue (e.g. 3 255 0 0): ";
+            cin >> lineThick >> lineR >> lineG >> lineB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type four numbers.\n";
+            }
+            else
+            {
+                placingLine = true;
+                lineStart.x = -1;
+                cout << "Click the start point, then the end point (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingLine && is_key_pressed(256))
+        {
+            placingLine = false;
+            cout << "Line cancelled\n";
+        }
+
+        if (placingLine && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (lineStart.x == -1)
+                {
+                    lineStart = p;
+                }
+                else
+                {
+                    line(img, lineStart.x, lineStart.y, p.x, p.y,
+                         lineThick, lineR, lineG, lineB);
+                    placingLine = false;
+                }
+            }
+        }
+
+        if (is_key_pressed('A'))
+        {
+            cout << "Arc: startAngle endAngle thickness red green blue (e.g. 0 180 3 255 0 0): ";
+            cin >> arcStart >> arcEnd >> arcThick >> arcR >> arcG >> arcB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type six numbers.\n";
+            }
+            else
+            {
+                placingArc = true;
+                arcCentre.x = -1;
+                cout << "Click the centre, then click any point for the radius (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingArc && is_key_pressed(256))
+        {
+            placingArc = false;
+            cout << "Arc cancelled\n";
+        }
+
+        if (placingArc && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                if (arcCentre.x == -1)
+                {
+                    arcCentre = p;
+                }
+                else
+                {
+                    double dx = p.x - arcCentre.x;
+                    double dy = p.y - arcCentre.y;
+                    int radius = (int)sqrt(dx * dx + dy * dy);
+                    arc(img, arcCentre.x, arcCentre.y, radius,
+                        arcStart, arcEnd, arcThick, arcR, arcG, arcB);
+                    placingArc = false;
+                }
+            }
         }
 
         if (placingTri && is_key_pressed(256))
@@ -344,7 +439,7 @@ int main()
         }
 
         // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle && !placingTri)
+        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle && !placingTri && !placingArc && !placingLine)
         {
             Position pos = get_mouse_pos();
 
