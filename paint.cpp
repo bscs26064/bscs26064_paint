@@ -199,6 +199,12 @@ int main()
             }
         }
 
+        if (is_key_pressed('E'))
+        {
+            red(img);
+            cout << "Red channel only\n";
+        }
+
         if (placingTri && is_key_pressed(256))
         {
             placingTri = false;

@@ -992,5 +992,20 @@ void grey(Picture &img)
     }
 }
 // red
+void red(Picture &img)
+{
+    int y = 0;
+    while (y < img.H)
+    {
+        int x = 0;
+        while (x < img.W)
+        {
+            img.pic[y][x][1] = 0;
+            img.pic[y][x][2] = 0;
+            x++;
+        }
+        y++;
+    }
+}
 
 #endif // PICTURE_H
