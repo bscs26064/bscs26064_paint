@@ -26,6 +26,11 @@ int main()
     Position circleCentre = {-1, -1};
     int circleFilled = 0, circleThick = 3;
     int circleR = 0, circleG = 0, circleB = 0;
+    bool placingTri = false;
+    Position triPts[3] = {{0, 0}, {0, 0}, {0, 0}};
+    int triCount = 0;
+    int triFilled = 0, triThick = 3;
+    int triR = 0, triG = 0, triB = 0;
 
     cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
 
@@ -54,6 +59,47 @@ int main()
                 cin.getline(pendingText, 200);
                 placingText = true;
                 cout << "Click where the text should start (Esc cancels)\n";
+            }
+        }
+
+        if (is_key_pressed('N'))
+        {
+            cout << "Triangle: filled(1/0) thickness red green blue (e.g. 0 3 0 160 0): ";
+            cin >> triFilled >> triThick >> triR >> triG >> triB;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type five numbers.\n";
+            }
+            else
+            {
+                placingTri = true;
+                triCount = 0;
+                cout << "Click the three corners (Esc cancels)\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
+        if (placingTri && is_key_pressed(256))
+        {
+            placingTri = false;
+            cout << "Triangle cancelled\n";
+        }
+
+        if (placingTri && is_mouse_left_pressed())
+        {
+            Position p = get_mouse_pos();
+            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
+            {
+                triPts[triCount] = p;
+                triCount++;
+                if (triCount == 3)
+                {
+                    triangle(img, triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y,
+                             triPts[2].x, triPts[2].y, triFilled == 1, triThick,
+                             triR, triG, triB);
+                    placingTri = false;
+                }
             }
         }
 
@@ -298,7 +344,7 @@ int main()
         }
 
         // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle)
+        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle && !placingTri)
         {
             Position pos = get_mouse_pos();
 

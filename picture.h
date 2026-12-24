@@ -721,6 +721,89 @@ void circle(Picture &img, int cx, int cy, int radius, bool filled, int thickness
     }
 }
 // triangle
+void triangle(Picture &img, int x1, int y1, int x2, int y2, int x3, int y3, bool filled, int thickness, int r, int g, int b)
+{
+    if (thickness < 1)
+        thickness = 1;
+
+    if (r < 0)
+        r = 0;
+    if (r > 255)
+        r = 255;
+    if (g < 0)
+        g = 0;
+    if (g > 255)
+        g = 255;
+    if (b < 0)
+        b = 0;
+    if (b > 255)
+        b = 255;
+
+    double vx[3] = {(double)x1, (double)x2, (double)x3};
+    double vy[3] = {(double)y1, (double)y2, (double)y3};
+    double area2 = (vx[1] - vx[0]) * (vy[2] - vy[0]) - (vy[1] - vy[0]) * (vx[2] - vx[0]);
+    if (area2 == 0)
+        return;
+    double sign = area2 > 0 ? 1.0 : -1.0;
+
+    int minX = x1, maxX = x1, minY = y1, maxY = y1;
+    if (x2 < minX)
+        minX = x2;
+    if (x3 < minX)
+        minX = x3;
+    if (x2 > maxX)
+        maxX = x2;
+    if (x3 > maxX)
+        maxX = x3;
+    if (y2 < minY)
+        minY = y2;
+    if (y3 < minY)
+        minY = y3;
+    if (y2 > maxY)
+        maxY = y2;
+    if (y3 > maxY)
+        maxY = y3;
+
+    if (minX < 0)
+        minX = 0;
+    if (minY < 0)
+        minY = 0;
+    if (maxX >= img.W)
+        maxX = img.W - 1;
+    if (maxY >= img.H)
+        maxY = img.H - 1;
+
+    int y = minY;
+    while (y <= maxY)
+    {
+        int x = minX;
+        while (x <= maxX)
+        {
+            double minD = 1e9;
+            int e = 0;
+            while (e < 3)
+            {
+                int next = (e + 1) % 3;
+                double ex = vx[next] - vx[e];
+                double ey = vy[next] - vy[e];
+                double len = sqrt(ex * ex + ey * ey);
+                double d = sign * (ex * (y - vy[e]) - ey * (x - vx[e])) / len;
+                if (d < minD)
+                    minD = d;
+                e++;
+            }
+
+            if (minD >= 0 && (filled || minD < thickness))
+            {
+                img.pic[y][x][0] = r;
+                img.pic[y][x][1] = g;
+                img.pic[y][x][2] = b;
+            }
+            x++;
+        }
+        y++;
+    }
+}
 // arc
 // line
 // read_number
