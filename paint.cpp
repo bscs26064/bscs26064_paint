@@ -88,6 +88,30 @@ int main()
             cin.ignore(1000, '\n');
         }
 
+        if (is_key_pressed('G'))
+        {
+            grey(img);
+            cout << "Image turned grey\n";
+        }
+
+        if (is_key_pressed('I'))
+        {
+            int r, g, b, strength;
+            cout << "Tint: red green blue strength(0-100) (e.g. 255 0 0 30): ";
+            cin >> r >> g >> b >> strength;
+            if (cin.fail())
+            {
+                cin.clear();
+                cout << "Please type four numbers.\n";
+            }
+            else
+            {
+                tint(img, r, g, b, strength);
+                cout << "Tint applied\n";
+            }
+            cin.ignore(1000, '\n');
+        }
+
         if (is_key_pressed('L'))
         {
             cout << "Line: thickness red green blue (e.g. 3 255 0 0): ";
