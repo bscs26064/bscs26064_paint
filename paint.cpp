@@ -536,7 +536,7 @@ g++ paint.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/ray
 ./paint_app.exe
 
 Build and run on macOS:
-g++ -std=c++17 paint.cpp helper.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
+g++ -std=c++17 paint.cpp helper.cpp picture.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
 ./paint_app
 
 Build and run on Linux:
