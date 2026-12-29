@@ -1054,11 +1054,36 @@ static void draw_box(Picture &img, int bx, int by, int bw,
     text(img, hint, bx + 10, by + 60, 1, 90, 90, 90);
 }
 
-bool read_number(Picture &img, const char *prompt, int &value)
+bool read_number(Picture &img, const char *prompt, int &value, bool hasDefault)
 {
     char buf[8];
     int len = 0;
     buf[0] = '\0';
+
+    if (hasDefault && value >= 0 && value <= 9999999)
+    {
+        char digits[8];
+        int d = 0;
+        int v = value;
+        if (v == 0)
+        {
+            digits[d] = '0';
+            d++;
+        }
+        while (v > 0)
+        {
+            digits[d] = '0' + v % 10;
+            d++;
+            v = v / 10;
+        }
+        while (d > 0)
+        {
+            d--;
+            buf[len] = digits[d];
+            len++;
+        }
+        buf[len] = '\0';
+    }
 
     int plen = 0;
     while (prompt[plen] != '\0')

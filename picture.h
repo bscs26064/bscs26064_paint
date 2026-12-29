@@ -61,7 +61,7 @@ void arc(Picture &img, int cx, int cy, int radius, int startDeg, int endDeg, int
 void line(Picture &img, int x1, int y1, int x2, int y2, int thickness, int r, int g, int b);
 
 // read_number
-bool read_number(Picture &img, const char *prompt, int &value);
+bool read_number(Picture &img, const char *prompt, int &value, bool hasDefault = false);
 
 // read_text
 bool read_text(Picture &img, const char *prompt, char *out, int maxLen);

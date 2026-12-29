@@ -1,17 +1,31 @@
 // Roll number: bscs26064
 #include "picture.h"
 #include "helper.h"
+#include "bonus.h"
 #include <cmath>
 #include <cstring>
 
 Picture canvas;
 Picture screen;
-Picture undoBuf;
-bool undoValid = false;
 
-const int PANEL_W = 200;
-const int PANEL_H = 560;
-const int MAX_VIS_W = 800;
+const int UNDO_MAX = 10;
+Picture undoBuf[UNDO_MAX];
+int undoCount = 0;
+int undoTop = 0;
+
+const int PANEL_W = 240;
+const int PANEL_H = 740;
+const int MAX_VIS_W = 760;
+
+const int BTN_W = 110;
+const int BTN_H = 28;
+const int SW_W = 52;
+const int SW_H = 22;
+
+const int PAL_Y = 452;
+const int SLIDER_Y = 546;
+const int SWATCH_Y = 612;
+const int OPT_Y = 640;
 
 enum
 {
@@ -24,9 +38,13 @@ enum
     B_SHAPE,
     B_TEXT,
     B_CROP,
+    B_FILL,
+    B_PICK,
     B_OPEN,
+    B_SAVE,
     B_STRETCH,
     B_SCALE,
+    B_PIXEL,
     B_MIRROR,
     B_FLIP,
     B_BORDER,
@@ -41,20 +59,22 @@ enum
 };
 
 const char *LABELS[B_COUNT] = {
-    "BRUSH", "LINE", "RECT", "CIRCLE", "TRI", "ARC", "SHAPE", "TEXT", "CROP",
-    "OPEN", "STRETCH", "SCALE", "MIRROR", "FLIP", "BORDER", "FRAME",
+    "BRUSH", "LINE", "RECT", "CIRCLE", "TRI", "ARC", "SHAPE", "TEXT", "CROP", "BUCKET", "PICK",
+    "OPEN", "SAVE", "STRETCH", "SCALE", "PIXEL", "MIRROR", "FLIP", "BORDER", "FRAME",
     "TINT", "GREY", "RED", "NEW", "UNDO", "QUIT"};
 
-const char *HINTS[9] = {
+const char *HINTS[11] = {
     "DRAG TO PAINT", "CLICK START AND END", "CLICK TWO CORNERS",
     "CLICK CENTRE THEN EDGE", "CLICK THREE CORNERS", "CLICK CENTRE THEN EDGE",
-    "CLICK CENTRE THEN CORNER", "CLICK WHERE TEXT STARTS", "CLICK TWO CORNERS"};
+    "CLICK CENTRE THEN CORNER", "CLICK WHERE TEXT STARTS", "CLICK TWO CORNERS",
+    "CLICK AN AREA TO FILL", "CLICK TO PICK A COLOUR"};
 
 const int PAL[12][3] = {
     {0, 0, 0}, {255, 255, 255}, {128, 128, 128}, {220, 0, 0}, {0, 160, 0}, {0, 0, 255}, {255, 230, 0}, {255, 140, 0}, {128, 0, 128}, {0, 200, 220}, {139, 69, 19}, {255, 105, 180}};
 
 int tool = B_BRUSH;
 int colIdx = 0;
+int curCol[3] = {0, 0, 0};
 int thick = 3;
 bool fillOn = false;
 int sides = 5;
@@ -118,35 +138,59 @@ static void join_number(char *out, const char *base, int v)
 
 static void save_undo()
 {
-    undoBuf.W = canvas.W;
-    undoBuf.H = canvas.H;
+    Picture &s = undoBuf[undoTop];
+    s.W = canvas.W;
+    s.H = canvas.H;
     int y = 0;
     while (y < canvas.H)
     {
-        memcpy(undoBuf.pic[y], canvas.pic[y], canvas.W * 3);
+        memcpy(s.pic[y], canvas.pic[y], canvas.W * 3);
         y++;
     }
-    undoValid = true;
+    undoTop = (undoTop + 1) % UNDO_MAX;
+    if (undoCount < UNDO_MAX)
+        undoCount++;
 }
 
 static bool do_undo()
 {
-    if (!undoValid)
+    if (undoCount == 0)
         return false;
-    canvas.W = undoBuf.W;
-    canvas.H = undoBuf.H;
+    undoTop = (undoTop + UNDO_MAX - 1) % UNDO_MAX;
+    Picture &s = undoBuf[undoTop];
+    canvas.W = s.W;
+    canvas.H = s.H;
     int y = 0;
     while (y < canvas.H)
     {
-        memcpy(canvas.pic[y], undoBuf.pic[y], canvas.W * 3);
+        memcpy(canvas.pic[y], s.pic[y], canvas.W * 3);
         y++;
     }
-    undoValid = false;
+    undoCount--;
     return true;
 }
 
-static int btn_x(int i) { return 4 + (i % 2) * 98; }
-static int btn_y(int i) { return 8 + (i / 2) * 30; }
+static void discard_undo()
+{
+    if (undoCount == 0)
+        return;
+    undoTop = (undoTop + UNDO_MAX - 1) % UNDO_MAX;
+    undoCount--;
+}
+
+static void fit_width()
+{
+    if (canvas.W > MAX_VIS_W)
+        scale(canvas, MAX_VIS_W * 100 / canvas.W);
+}
+
+static int btn_x(int i) { return 8 + (i % 2) * 114; }
+static int btn_y(int i) { return 10 + (i / 2) * 32; }
+
+static void divider(int y)
+{
+    rectangle(screen, 8, y, PANEL_W - 9, y, true, 1, 180, 180, 180);
+}
 
 static void draw_button(int x, int y, int w, int h, const char *label, bool selected)
 {
@@ -170,32 +214,43 @@ static void draw_panel()
     int i = 0;
     while (i < B_COUNT)
     {
-        draw_button(btn_x(i), btn_y(i), 94, 26, LABELS[i], i == tool);
+        draw_button(btn_x(i), btn_y(i), BTN_W, BTN_H, LABELS[i], i == tool);
         i++;
     }
+
+    divider(432);
+    text(screen, "COLOUR", 8, 438, 1, 90, 90, 90);
 
     i = 0;
     while (i < 12)
     {
-        int x = 4 + (i % 4) * 48;
-        int y = 346 + (i / 4) * 28;
-        rectangle(screen, x, y, x + 43, y + 23, true, 1, PAL[i][0], PAL[i][1], PAL[i][2]);
+        int x = 8 + (i % 4) * 56;
+        int y = PAL_Y + (i / 4) * 28;
+        rectangle(screen, x, y, x + SW_W - 1, y + SW_H - 1, true, 1, PAL[i][0], PAL[i][1], PAL[i][2]);
         if (i == colIdx)
-            rectangle(screen, x, y, x + 43, y + 23, false, 3, 0, 0, 0);
+            rectangle(screen, x, y, x + SW_W - 1, y + SW_H - 1, false, 3, 0, 0, 0);
         else
-            rectangle(screen, x, y, x + 43, y + 23, false, 1, 100, 100, 100);
+            rectangle(screen, x, y, x + SW_W - 1, y + SW_H - 1, false, 1, 100, 100, 100);
         i++;
     }
 
-    char tb[24];
-    join_number(tb, "THICK: ", thick);
-    draw_button(4, 436, 192, 26, tb, false);
-    draw_button(4, 466, 192, 26, fillOn ? "FILL: ON" : "FILL: OFF", fillOn);
+    draw_sliders(screen, SLIDER_Y, curCol);
+    rectangle(screen, 8, SWATCH_Y, PANEL_W - 9, SWATCH_Y + 11, true, 1, curCol[0], curCol[1], curCol[2]);
+    rectangle(screen, 8, SWATCH_Y, PANEL_W - 9, SWATCH_Y + 11, false, 1, 60, 60, 60);
 
-    text(screen, "TOOL:", 6, 502, 1, 60, 60, 60);
-    text(screen, LABELS[tool], 42, 502, 1, 0, 0, 0);
-    text(screen, HINTS[tool], 6, 516, 1, 60, 60, 60);
-    text(screen, statusMsg, 6, 532, 1, 170, 0, 0);
+    divider(632);
+
+    char tb[24];
+    join_number(tb, "THICK ", thick);
+    draw_button(8, OPT_Y, BTN_W, BTN_H, tb, false);
+    draw_button(122, OPT_Y, BTN_W, BTN_H, fillOn ? "FILL ON" : "FILL OFF", fillOn);
+
+    divider(678);
+
+    text(screen, "TOOL:", 8, 688, 1, 60, 60, 60);
+    text(screen, LABELS[tool], 44, 688, 1, 0, 0, 0);
+    text(screen, HINTS[tool], 8, 704, 1, 60, 60, 60);
+    text(screen, statusMsg, 8, 720, 1, 170, 0, 0);
 }
 
 static void compose()
@@ -235,8 +290,9 @@ static void select_tool(int id)
 {
     if (id == B_ARC)
     {
-        int a, b;
-        if (!(read_number(screen, "Arc start angle", a) && read_number(screen, "Arc end angle", b)))
+        int a = arcStart;
+        int b = arcEnd;
+        if (!(read_number(screen, "Arc start angle", a, true) && read_number(screen, "Arc end angle", b, true)))
         {
             set_msg("CANCELLED");
             return;
@@ -246,8 +302,8 @@ static void select_tool(int id)
     }
     else if (id == B_SHAPE)
     {
-        int s;
-        if (!read_number(screen, "Number of sides 3-20", s))
+        int s = sides;
+        if (!read_number(screen, "Number of sides 3-20", s, true))
         {
             set_msg("CANCELLED");
             return;
@@ -261,8 +317,8 @@ static void select_tool(int id)
     else if (id == B_TEXT)
     {
         char t[100];
-        int sz;
-        if (!(read_text(screen, "Type your text", t, 100) && read_number(screen, "Text size 1-10", sz)))
+        int sz = textSize;
+        if (!(read_text(screen, "Type your text", t, 100) && read_number(screen, "Text size 1-10", sz, true)))
         {
             set_msg("CANCELLED");
             return;
@@ -287,9 +343,9 @@ static void select_tool(int id)
 
 static void do_action(int id)
 {
-    int r = PAL[colIdx][0];
-    int g = PAL[colIdx][1];
-    int b = PAL[colIdx][2];
+    int r = curCol[0];
+    int g = curCol[1];
+    int b = curCol[2];
 
     if (id == B_OPEN)
     {
@@ -303,20 +359,62 @@ static void do_action(int id)
         if (load_bmp(canvas, name))
         {
             if (canvas.W > MAX_VIS_W)
-                set_msg("LOADED. RIGHT PART HIDDEN");
+            {
+                fit_width();
+                set_msg("LOADED AND SHRUNK TO FIT");
+            }
             else
                 set_msg("IMAGE LOADED");
         }
         else
         {
-            do_undo();
+            discard_undo();
             set_msg("COULD NOT OPEN FILE");
         }
     }
+    else if (id == B_SAVE)
+    {
+        char name[100];
+        if (!read_text(screen, "Save as, e.g. mypic.bmp", name, 100))
+        {
+            set_msg("CANCELLED");
+            return;
+        }
+        int n = len_of(name);
+        bool hasExt = n >= 4 && name[n - 4] == '.' &&
+                      (name[n - 3] == 'b' || name[n - 3] == 'B') &&
+                      (name[n - 2] == 'm' || name[n - 2] == 'M') &&
+                      (name[n - 1] == 'p' || name[n - 1] == 'P');
+        if (!hasExt && n <= 94)
+        {
+            name[n] = '.';
+            name[n + 1] = 'b';
+            name[n + 2] = 'm';
+            name[n + 3] = 'p';
+            name[n + 4] = '\0';
+        }
+        if (save_bmp(canvas, name))
+            set_msg("SAVED");
+        else
+            set_msg("COULD NOT SAVE");
+    }
+    else if (id == B_PIXEL)
+    {
+        int n = 10;
+        if (read_number(screen, "Pixel block size 2-100", n, true))
+        {
+            save_undo();
+            pixelate(canvas, n);
+            set_msg("PIXELATED");
+        }
+        else
+            set_msg("CANCELLED");
+    }
     else if (id == B_STRETCH)
     {
-        int w, h;
-        if (read_number(screen, "New width 100-800", w) && read_number(screen, "New height 100-1000", h))
+        int w = canvas.W > MAX_VIS_W ? MAX_VIS_W : canvas.W;
+        int h = canvas.H;
+        if (read_number(screen, "New width 100-760", w, true) && read_number(screen, "New height 100-1000", h, true))
         {
             if (w > MAX_VIS_W)
                 w = MAX_VIS_W;
@@ -329,13 +427,17 @@ static void do_action(int id)
     }
     else if (id == B_SCALE)
     {
-        int p;
-        if (read_number(screen, "Scale percent, 50 = half", p))
+        int p = 100;
+        if (read_number(screen, "Scale percent, 50 = half", p, true))
         {
+            int maxP = MAX_VIS_W * 100 / canvas.W;
+            bool limited = p > maxP;
+            if (limited)
+                p = maxP;
             save_undo();
             scale(canvas, p);
-            if (canvas.W > MAX_VIS_W)
-                set_msg("SCALED. RIGHT PART HIDDEN");
+            if (limited)
+                set_msg("SCALED. LIMITED TO FIT WINDOW");
             else
                 set_msg("SCALED");
         }
@@ -356,8 +458,8 @@ static void do_action(int id)
     }
     else if (id == B_BORDER)
     {
-        int t;
-        if (read_number(screen, "Border thickness", t))
+        int t = 10;
+        if (read_number(screen, "Border thickness", t, true))
         {
             save_undo();
             border(canvas, t, r, g, b);
@@ -368,14 +470,24 @@ static void do_action(int id)
     }
     else if (id == B_FRAME)
     {
-        int t;
-        if (read_number(screen, "Frame thickness", t))
+        int t = 20;
+        if (read_number(screen, "Frame thickness 1-200", t, true))
         {
+            if (t < 1)
+                t = 1;
+            if (t > 200)
+                t = 200;
             save_undo();
+            bool shrunk = false;
+            if (canvas.W + 2 * t > MAX_VIS_W)
+            {
+                scale(canvas, (MAX_VIS_W - 2 * t) * 100 / canvas.W);
+                shrunk = true;
+            }
             if (frame(canvas, t, r, g, b))
             {
-                if (canvas.W > MAX_VIS_W)
-                    set_msg("FRAMED. RIGHT PART HIDDEN");
+                if (shrunk)
+                    set_msg("FRAMED. IMAGE SHRUNK TO FIT");
                 else
                     set_msg("FRAME ADDED");
             }
@@ -390,8 +502,8 @@ static void do_action(int id)
     }
     else if (id == B_TINT)
     {
-        int s;
-        if (read_number(screen, "Tint strength 0-100", s))
+        int s = 30;
+        if (read_number(screen, "Tint strength 0-100", s, true))
         {
             save_undo();
             tint(canvas, r, g, b, s);
@@ -414,8 +526,9 @@ static void do_action(int id)
     }
     else if (id == B_NEW)
     {
-        int w, h;
-        if (read_number(screen, "New width 100-800", w) && read_number(screen, "New height 100-1000", h))
+        int w = canvas.W > MAX_VIS_W ? MAX_VIS_W : canvas.W;
+        int h = canvas.H;
+        if (read_number(screen, "New width 100-760", w, true) && read_number(screen, "New height 100-1000", h, true))
         {
             if (w > MAX_VIS_W)
                 w = MAX_VIS_W;
@@ -446,9 +559,9 @@ static void panel_click(int mx, int my)
     {
         int bx = btn_x(i);
         int by = btn_y(i);
-        if (mx >= bx && mx < bx + 94 && my >= by && my < by + 26)
+        if (mx >= bx && mx < bx + BTN_W && my >= by && my < by + BTN_H)
         {
-            if (i <= B_CROP)
+            if (i <= B_PICK)
                 select_tool(i);
             else
                 do_action(i);
@@ -460,20 +573,23 @@ static void panel_click(int mx, int my)
     i = 0;
     while (i < 12)
     {
-        int x = 4 + (i % 4) * 48;
-        int y = 346 + (i / 4) * 28;
-        if (mx >= x && mx < x + 44 && my >= y && my < y + 24)
+        int x = 8 + (i % 4) * 56;
+        int y = PAL_Y + (i / 4) * 28;
+        if (mx >= x && mx < x + SW_W && my >= y && my < y + SW_H)
         {
             colIdx = i;
+            curCol[0] = PAL[i][0];
+            curCol[1] = PAL[i][1];
+            curCol[2] = PAL[i][2];
             return;
         }
         i++;
     }
 
-    if (mx >= 4 && mx < 196 && my >= 436 && my < 462)
+    if (mx >= 8 && mx < 8 + BTN_W && my >= OPT_Y && my < OPT_Y + BTN_H)
     {
-        int t;
-        if (read_number(screen, "Thickness 1-50", t))
+        int t = thick;
+        if (read_number(screen, "Thickness 1-50", t, true))
         {
             if (t < 1)
                 t = 1;
@@ -483,7 +599,7 @@ static void panel_click(int mx, int my)
         }
         return;
     }
-    if (mx >= 4 && mx < 196 && my >= 466 && my < 492)
+    if (mx >= 122 && mx < 122 + BTN_W && my >= OPT_Y && my < OPT_Y + BTN_H)
     {
         fillOn = !fillOn;
         return;
@@ -492,11 +608,12 @@ static void panel_click(int mx, int my)
 
 int main()
 {
-    new_canvas(canvas, 780, 600, 255, 255, 255);
+    new_canvas(canvas, 760, 600, 255, 255, 255);
     compose();
 
     bool painting = false;
     int prevX = 0, prevY = 0;
+    int dragCh = -1;
 
     while (display(screen, 60))
     {
@@ -505,9 +622,9 @@ int main()
         int cy = mp.y;
         bool inCanvas = (mp.x >= PANEL_W && cx < canvas.W && cx < MAX_VIS_W &&
                          cy >= 0 && cy < canvas.H);
-        int r = PAL[colIdx][0];
-        int g = PAL[colIdx][1];
-        int b = PAL[colIdx][2];
+        int r = curCol[0];
+        int g = curCol[1];
+        int b = curCol[2];
 
         if (is_key_pressed(256))
         {
@@ -519,7 +636,11 @@ int main()
         if (is_mouse_left_pressed() && mp.x < PANEL_W)
         {
             painting = false;
-            panel_click(mp.x, mp.y);
+            int ch = slider_channel(mp.x, mp.y, SLIDER_Y);
+            if (ch >= 0)
+                dragCh = ch;
+            else
+                panel_click(mp.x, mp.y);
         }
         else if (inCanvas)
         {
@@ -546,6 +667,19 @@ int main()
                 {
                     save_undo();
                     text(canvas, textStr, cx, cy, textSize, r, g, b);
+                }
+                else if (tool == B_FILL)
+                {
+                    save_undo();
+                    flood_fill(canvas, cx, cy, r, g, b, 16);
+                    set_msg("FILLED");
+                }
+                else if (tool == B_PICK)
+                {
+                    get_pixel_colour(canvas, cx, cy, curCol[0], curCol[1], curCol[2]);
+                    colIdx = -1;
+                    tool = B_BRUSH;
+                    set_msg("COLOUR PICKED");
                 }
                 else
                 {
@@ -582,7 +716,10 @@ int main()
                             int oldH = canvas.H;
                             crop(canvas, pts[0].x, pts[0].y, pts[1].x, pts[1].y);
                             if (canvas.W == oldW && canvas.H == oldH)
+                            {
+                                discard_undo();
                                 set_msg("NOTHING CROPPED. MIN 100X100");
+                            }
                             else
                             {
                                 set_msg("CROPPED");
@@ -592,6 +729,17 @@ int main()
                     }
                 }
             }
+        }
+
+        if (dragCh >= 0)
+        {
+            if (is_mouse_left_down())
+            {
+                curCol[dragCh] = slider_value(mp.x);
+                colIdx = -1;
+            }
+            else
+                dragCh = -1;
         }
 
         if (!inCanvas || !is_mouse_left_down())
@@ -609,7 +757,7 @@ g++ paint.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/ray
 ./paint_app.exe
 
 Build and run on macOS:
-g++ -std=c++17 paint.cpp helper.cpp picture.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
+g++ -std=c++17 paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
 ./paint_app
 
 Build and run on Linux:
