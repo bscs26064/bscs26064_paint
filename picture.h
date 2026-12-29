@@ -1,4 +1,4 @@
-// bscs26064
+// Roll number: bscs26064
 #include <fstream>
 #include <cmath>
 #ifndef PICTURE_H
@@ -61,6 +61,10 @@ void arc(Picture &img, int cx, int cy, int radius, int startDeg, int endDeg, int
 void line(Picture &img, int x1, int y1, int x2, int y2, int thickness, int r, int g, int b);
 
 // read_number
+bool read_number(Picture &img, const char *prompt, int &value);
+
+// read_text
+bool read_text(Picture &img, const char *prompt, char *out, int maxLen);
 
 // tint
 void tint(Picture &img, int r, int g, int b, int strength);

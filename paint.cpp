@@ -1,530 +1,603 @@
-// bscs26064
+// Roll number: bscs26064
 #include "picture.h"
 #include "helper.h"
-#include <iostream>
-using namespace std;
+#include <cmath>
+#include <cstring>
 
-Picture img; // You can load any bmp image into this Picture struct and display() will show it in a window.
+Picture canvas;
+Picture screen;
+Picture undoBuf;
+bool undoValid = false;
+
+const int PANEL_W = 200;
+const int PANEL_H = 560;
+const int MAX_VIS_W = 800;
+
+enum
+{
+    B_BRUSH,
+    B_LINE,
+    B_RECT,
+    B_CIRCLE,
+    B_TRI,
+    B_ARC,
+    B_SHAPE,
+    B_TEXT,
+    B_CROP,
+    B_OPEN,
+    B_STRETCH,
+    B_SCALE,
+    B_MIRROR,
+    B_FLIP,
+    B_BORDER,
+    B_FRAME,
+    B_TINT,
+    B_GREY,
+    B_RED,
+    B_NEW,
+    B_UNDO,
+    B_QUIT,
+    B_COUNT
+};
+
+const char *LABELS[B_COUNT] = {
+    "BRUSH", "LINE", "RECT", "CIRCLE", "TRI", "ARC", "SHAPE", "TEXT", "CROP",
+    "OPEN", "STRETCH", "SCALE", "MIRROR", "FLIP", "BORDER", "FRAME",
+    "TINT", "GREY", "RED", "NEW", "UNDO", "QUIT"};
+
+const char *HINTS[9] = {
+    "DRAG TO PAINT", "CLICK START AND END", "CLICK TWO CORNERS",
+    "CLICK CENTRE THEN EDGE", "CLICK THREE CORNERS", "CLICK CENTRE THEN EDGE",
+    "CLICK CENTRE THEN CORNER", "CLICK WHERE TEXT STARTS", "CLICK TWO CORNERS"};
+
+const int PAL[12][3] = {
+    {0, 0, 0}, {255, 255, 255}, {128, 128, 128}, {220, 0, 0}, {0, 160, 0}, {0, 0, 255}, {255, 230, 0}, {255, 140, 0}, {128, 0, 128}, {0, 200, 220}, {139, 69, 19}, {255, 105, 180}};
+
+int tool = B_BRUSH;
+int colIdx = 0;
+int thick = 3;
+bool fillOn = false;
+int sides = 5;
+int arcStart = 0, arcEnd = 180;
+char textStr[100] = "";
+int textSize = 3;
+
+int clicks = 0;
+Position pts[3];
+
+char statusMsg[60] = "WELCOME. PICK A TOOL";
+
+static int len_of(const char *s)
+{
+    int n = 0;
+    while (s[n] != '\0')
+        n++;
+    return n;
+}
+
+static void set_msg(const char *m)
+{
+    int i = 0;
+    while (m[i] != '\0' && i < 58)
+    {
+        statusMsg[i] = m[i];
+        i++;
+    }
+    statusMsg[i] = '\0';
+}
+
+static void join_number(char *out, const char *base, int v)
+{
+    int n = 0;
+    while (base[n] != '\0')
+    {
+        out[n] = base[n];
+        n++;
+    }
+    char digits[12];
+    int d = 0;
+    if (v == 0)
+    {
+        digits[d] = '0';
+        d++;
+    }
+    while (v > 0)
+    {
+        digits[d] = '0' + v % 10;
+        d++;
+        v = v / 10;
+    }
+    while (d > 0)
+    {
+        d--;
+        out[n] = digits[d];
+        n++;
+    }
+    out[n] = '\0';
+}
+
+static void save_undo()
+{
+    undoBuf.W = canvas.W;
+    undoBuf.H = canvas.H;
+    int y = 0;
+    while (y < canvas.H)
+    {
+        memcpy(undoBuf.pic[y], canvas.pic[y], canvas.W * 3);
+        y++;
+    }
+    undoValid = true;
+}
+
+static bool do_undo()
+{
+    if (!undoValid)
+        return false;
+    canvas.W = undoBuf.W;
+    canvas.H = undoBuf.H;
+    int y = 0;
+    while (y < canvas.H)
+    {
+        memcpy(canvas.pic[y], undoBuf.pic[y], canvas.W * 3);
+        y++;
+    }
+    undoValid = false;
+    return true;
+}
+
+static int btn_x(int i) { return 4 + (i % 2) * 98; }
+static int btn_y(int i) { return 8 + (i / 2) * 30; }
+
+static void draw_button(int x, int y, int w, int h, const char *label, bool selected)
+{
+    if (selected)
+        rectangle(screen, x, y, x + w - 1, y + h - 1, true, 1, 40, 100, 210);
+    else
+        rectangle(screen, x, y, x + w - 1, y + h - 1, true, 1, 245, 245, 245);
+    rectangle(screen, x, y, x + w - 1, y + h - 1, false, 1, 80, 80, 80);
+
+    int tw = len_of(label) * 12 - 2;
+    int tx = x + (w - tw) / 2;
+    int ty = y + (h - 14) / 2;
+    if (selected)
+        text(screen, label, tx, ty, 2, 255, 255, 255);
+    else
+        text(screen, label, tx, ty, 2, 0, 0, 0);
+}
+
+static void draw_panel()
+{
+    int i = 0;
+    while (i < B_COUNT)
+    {
+        draw_button(btn_x(i), btn_y(i), 94, 26, LABELS[i], i == tool);
+        i++;
+    }
+
+    i = 0;
+    while (i < 12)
+    {
+        int x = 4 + (i % 4) * 48;
+        int y = 346 + (i / 4) * 28;
+        rectangle(screen, x, y, x + 43, y + 23, true, 1, PAL[i][0], PAL[i][1], PAL[i][2]);
+        if (i == colIdx)
+            rectangle(screen, x, y, x + 43, y + 23, false, 3, 0, 0, 0);
+        else
+            rectangle(screen, x, y, x + 43, y + 23, false, 1, 100, 100, 100);
+        i++;
+    }
+
+    char tb[24];
+    join_number(tb, "THICK: ", thick);
+    draw_button(4, 436, 192, 26, tb, false);
+    draw_button(4, 466, 192, 26, fillOn ? "FILL: ON" : "FILL: OFF", fillOn);
+
+    text(screen, "TOOL:", 6, 502, 1, 60, 60, 60);
+    text(screen, LABELS[tool], 42, 502, 1, 0, 0, 0);
+    text(screen, HINTS[tool], 6, 516, 1, 60, 60, 60);
+    text(screen, statusMsg, 6, 532, 1, 170, 0, 0);
+}
+
+static void compose()
+{
+    int visW = canvas.W;
+    if (visW > MAX_VIS_W)
+        visW = MAX_VIS_W;
+    screen.W = visW + PANEL_W;
+    screen.H = canvas.H > PANEL_H ? canvas.H : PANEL_H;
+
+    memset(screen.pic, 170, sizeof(screen.pic));
+    int y = 0;
+    while (y < screen.H)
+    {
+        memset(screen.pic[y], 225, PANEL_W * 3);
+        y++;
+    }
+    y = 0;
+    while (y < canvas.H)
+    {
+        memcpy(screen.pic[y][PANEL_W], canvas.pic[y][0], visW * 3);
+        y++;
+    }
+
+    draw_panel();
+
+    int i = 0;
+    while (i < clicks)
+    {
+        int mx = PANEL_W + pts[i].x;
+        rectangle(screen, mx - 3, pts[i].y - 3, mx + 3, pts[i].y + 3, true, 1, 255, 0, 0);
+        i++;
+    }
+}
+
+static void select_tool(int id)
+{
+    if (id == B_ARC)
+    {
+        int a, b;
+        if (!(read_number(screen, "Arc start angle", a) && read_number(screen, "Arc end angle", b)))
+        {
+            set_msg("CANCELLED");
+            return;
+        }
+        arcStart = a;
+        arcEnd = b;
+    }
+    else if (id == B_SHAPE)
+    {
+        int s;
+        if (!read_number(screen, "Number of sides 3-20", s))
+        {
+            set_msg("CANCELLED");
+            return;
+        }
+        if (s < 3)
+            s = 3;
+        if (s > 20)
+            s = 20;
+        sides = s;
+    }
+    else if (id == B_TEXT)
+    {
+        char t[100];
+        int sz;
+        if (!(read_text(screen, "Type your text", t, 100) && read_number(screen, "Text size 1-10", sz)))
+        {
+            set_msg("CANCELLED");
+            return;
+        }
+        if (sz < 1)
+            sz = 1;
+        if (sz > 10)
+            sz = 10;
+        textSize = sz;
+        int i = 0;
+        while (t[i] != '\0')
+        {
+            textStr[i] = t[i];
+            i++;
+        }
+        textStr[i] = '\0';
+    }
+    tool = id;
+    clicks = 0;
+    set_msg(HINTS[id]);
+}
+
+static void do_action(int id)
+{
+    int r = PAL[colIdx][0];
+    int g = PAL[colIdx][1];
+    int b = PAL[colIdx][2];
+
+    if (id == B_OPEN)
+    {
+        char name[100];
+        if (!read_text(screen, "File name, e.g. photo.bmp", name, 100))
+        {
+            set_msg("CANCELLED");
+            return;
+        }
+        save_undo();
+        if (load_bmp(canvas, name))
+        {
+            if (canvas.W > MAX_VIS_W)
+                set_msg("LOADED. RIGHT PART HIDDEN");
+            else
+                set_msg("IMAGE LOADED");
+        }
+        else
+        {
+            do_undo();
+            set_msg("COULD NOT OPEN FILE");
+        }
+    }
+    else if (id == B_STRETCH)
+    {
+        int w, h;
+        if (read_number(screen, "New width 100-800", w) && read_number(screen, "New height 100-1000", h))
+        {
+            if (w > MAX_VIS_W)
+                w = MAX_VIS_W;
+            save_undo();
+            stretch(canvas, w, h);
+            set_msg("STRETCHED");
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_SCALE)
+    {
+        int p;
+        if (read_number(screen, "Scale percent, 50 = half", p))
+        {
+            save_undo();
+            scale(canvas, p);
+            if (canvas.W > MAX_VIS_W)
+                set_msg("SCALED. RIGHT PART HIDDEN");
+            else
+                set_msg("SCALED");
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_MIRROR)
+    {
+        save_undo();
+        mirror(canvas, true);
+        set_msg("MIRRORED LEFT-RIGHT");
+    }
+    else if (id == B_FLIP)
+    {
+        save_undo();
+        mirror(canvas, false);
+        set_msg("FLIPPED TOP-BOTTOM");
+    }
+    else if (id == B_BORDER)
+    {
+        int t;
+        if (read_number(screen, "Border thickness", t))
+        {
+            save_undo();
+            border(canvas, t, r, g, b);
+            set_msg("BORDER ADDED");
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_FRAME)
+    {
+        int t;
+        if (read_number(screen, "Frame thickness", t))
+        {
+            save_undo();
+            if (frame(canvas, t, r, g, b))
+            {
+                if (canvas.W > MAX_VIS_W)
+                    set_msg("FRAMED. RIGHT PART HIDDEN");
+                else
+                    set_msg("FRAME ADDED");
+            }
+            else
+            {
+                do_undo();
+                set_msg("NO ROOM FOR A FRAME");
+            }
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_TINT)
+    {
+        int s;
+        if (read_number(screen, "Tint strength 0-100", s))
+        {
+            save_undo();
+            tint(canvas, r, g, b, s);
+            set_msg("TINT APPLIED");
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_GREY)
+    {
+        save_undo();
+        grey(canvas);
+        set_msg("TURNED GREY");
+    }
+    else if (id == B_RED)
+    {
+        save_undo();
+        red(canvas);
+        set_msg("RED CHANNEL ONLY");
+    }
+    else if (id == B_NEW)
+    {
+        int w, h;
+        if (read_number(screen, "New width 100-800", w) && read_number(screen, "New height 100-1000", h))
+        {
+            if (w > MAX_VIS_W)
+                w = MAX_VIS_W;
+            save_undo();
+            new_canvas(canvas, w, h, 255, 255, 255);
+            set_msg("NEW CANVAS");
+        }
+        else
+            set_msg("CANCELLED");
+    }
+    else if (id == B_UNDO)
+    {
+        if (do_undo())
+            set_msg("UNDONE");
+        else
+            set_msg("NOTHING TO UNDO");
+    }
+    else if (id == B_QUIT)
+    {
+        close_display();
+    }
+}
+
+static void panel_click(int mx, int my)
+{
+    int i = 0;
+    while (i < B_COUNT)
+    {
+        int bx = btn_x(i);
+        int by = btn_y(i);
+        if (mx >= bx && mx < bx + 94 && my >= by && my < by + 26)
+        {
+            if (i <= B_CROP)
+                select_tool(i);
+            else
+                do_action(i);
+            return;
+        }
+        i++;
+    }
+
+    i = 0;
+    while (i < 12)
+    {
+        int x = 4 + (i % 4) * 48;
+        int y = 346 + (i / 4) * 28;
+        if (mx >= x && mx < x + 44 && my >= y && my < y + 24)
+        {
+            colIdx = i;
+            return;
+        }
+        i++;
+    }
+
+    if (mx >= 4 && mx < 196 && my >= 436 && my < 462)
+    {
+        int t;
+        if (read_number(screen, "Thickness 1-50", t))
+        {
+            if (t < 1)
+                t = 1;
+            if (t > 50)
+                t = 50;
+            thick = t;
+        }
+        return;
+    }
+    if (mx >= 4 && mx < 196 && my >= 466 && my < 492)
+    {
+        fillOn = !fillOn;
+        return;
+    }
+}
 
 int main()
 {
-    new_canvas(img, 800, 600, 255, 255, 255);
-    bool cropping = false;
-    Position cropStart = {-1, -1};
-    bool placingText = false;
-    char pendingText[200];
-    int textSize = 3, textR = 0, textG = 0, textB = 0;
-    bool placingShape = false;
-    Position shapeCentre = {-1, -1};
-    int shapeSides = 5, shapeFilled = 1, shapeThick = 3;
-    int shapeR = 0, shapeG = 0, shapeB = 0;
-    bool placingRect = false;
-    Position rectStart = {-1, -1};
-    int rectFilled = 0, rectThick = 3;
-    int rectR = 0, rectG = 0, rectB = 0;
-    bool placingCircle = false;
-    Position circleCentre = {-1, -1};
-    int circleFilled = 0, circleThick = 3;
-    int circleR = 0, circleG = 0, circleB = 0;
-    bool placingTri = false;
-    Position triPts[3] = {{0, 0}, {0, 0}, {0, 0}};
-    int triCount = 0;
-    int triFilled = 0, triThick = 3;
-    int triR = 0, triG = 0, triB = 0;
-    bool placingArc = false;
-    Position arcCentre = {-1, -1};
-    int arcStart = 0, arcEnd = 180, arcThick = 3;
-    int arcR = 0, arcG = 0, arcB = 0;
-    bool placingLine = false;
-    Position lineStart = {-1, -1};
-    int lineThick = 3;
-    int lineR = 0, lineG = 0, lineB = 0;
+    new_canvas(canvas, 780, 600, 255, 255, 255);
+    compose();
 
-    cout << "Hold left mouse: paint | Click: print position | Q: quit\n";
+    bool painting = false;
+    int prevX = 0, prevY = 0;
 
-    while (display(img, 60))
+    while (display(screen, 60))
     {
-        // is_key_pressed: true only ONCE per key press
-        if (is_key_pressed('Q'))
+        Position mp = get_mouse_pos();
+        int cx = mp.x - PANEL_W;
+        int cy = mp.y;
+        bool inCanvas = (mp.x >= PANEL_W && cx < canvas.W && cx < MAX_VIS_W &&
+                         cy >= 0 && cy < canvas.H);
+        int r = PAL[colIdx][0];
+        int g = PAL[colIdx][1];
+        int b = PAL[colIdx][2];
+
+        if (is_key_pressed(256))
         {
-            close_display(); // display() returns false next time, so the loop ends
+            clicks = 0;
+            painting = false;
+            set_msg("CANCELLED");
         }
 
-        if (is_key_pressed('T'))
+        if (is_mouse_left_pressed() && mp.x < PANEL_W)
         {
-            cout << "Text settings: size red green blue (e.g. 3 0 0 0): ";
-            cin >> textSize >> textR >> textG >> textB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cin.ignore(1000, '\n');
-                cout << "Please type four numbers.\n";
-            }
-            else
-            {
-                cin.ignore(1000, '\n');
-                cout << "Type your text: ";
-                cin.getline(pendingText, 200);
-                placingText = true;
-                cout << "Click where the text should start (Esc cancels)\n";
-            }
+            painting = false;
+            panel_click(mp.x, mp.y);
         }
-
-        if (is_key_pressed('N'))
+        else if (inCanvas)
         {
-            cout << "Triangle: filled(1/0) thickness red green blue (e.g. 0 3 0 160 0): ";
-            cin >> triFilled >> triThick >> triR >> triG >> triB;
-            if (cin.fail())
+            if (tool == B_BRUSH)
             {
-                cin.clear();
-                cout << "Please type five numbers.\n";
-            }
-            else
-            {
-                placingTri = true;
-                triCount = 0;
-                cout << "Click the three corners (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (is_key_pressed('G'))
-        {
-            grey(img);
-            cout << "Image turned grey\n";
-        }
-
-        if (is_key_pressed('I'))
-        {
-            int r, g, b, strength;
-            cout << "Tint: red green blue strength(0-100) (e.g. 255 0 0 30): ";
-            cin >> r >> g >> b >> strength;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type four numbers.\n";
-            }
-            else
-            {
-                tint(img, r, g, b, strength);
-                cout << "Tint applied\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (is_key_pressed('L'))
-        {
-            cout << "Line: thickness red green blue (e.g. 3 255 0 0): ";
-            cin >> lineThick >> lineR >> lineG >> lineB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type four numbers.\n";
-            }
-            else
-            {
-                placingLine = true;
-                lineStart.x = -1;
-                cout << "Click the start point, then the end point (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (placingLine && is_key_pressed(256))
-        {
-            placingLine = false;
-            cout << "Line cancelled\n";
-        }
-
-        if (placingLine && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (lineStart.x == -1)
+                if (is_mouse_left_pressed())
                 {
-                    lineStart = p;
+                    save_undo();
+                    painting = true;
+                    prevX = cx;
+                    prevY = cy;
+                    line(canvas, cx, cy, cx, cy, thick, r, g, b);
+                }
+                else if (painting && is_mouse_left_down())
+                {
+                    line(canvas, prevX, prevY, cx, cy, thick, r, g, b);
+                    prevX = cx;
+                    prevY = cy;
+                }
+            }
+            else if (is_mouse_left_pressed())
+            {
+                if (tool == B_TEXT)
+                {
+                    save_undo();
+                    text(canvas, textStr, cx, cy, textSize, r, g, b);
                 }
                 else
                 {
-                    line(img, lineStart.x, lineStart.y, p.x, p.y,
-                         lineThick, lineR, lineG, lineB);
-                    placingLine = false;
-                }
-            }
-        }
+                    pts[clicks].x = cx;
+                    pts[clicks].y = cy;
+                    clicks++;
 
-        if (is_key_pressed('A'))
-        {
-            cout << "Arc: startAngle endAngle thickness red green blue (e.g. 0 180 3 255 0 0): ";
-            cin >> arcStart >> arcEnd >> arcThick >> arcR >> arcG >> arcB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type six numbers.\n";
-            }
-            else
-            {
-                placingArc = true;
-                arcCentre.x = -1;
-                cout << "Click the centre, then click any point for the radius (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (placingArc && is_key_pressed(256))
-        {
-            placingArc = false;
-            cout << "Arc cancelled\n";
-        }
-
-        if (placingArc && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (arcCentre.x == -1)
-                {
-                    arcCentre = p;
-                }
-                else
-                {
-                    double dx = p.x - arcCentre.x;
-                    double dy = p.y - arcCentre.y;
-                    int radius = (int)sqrt(dx * dx + dy * dy);
-                    arc(img, arcCentre.x, arcCentre.y, radius,
-                        arcStart, arcEnd, arcThick, arcR, arcG, arcB);
-                    placingArc = false;
-                }
-            }
-        }
-
-        if (is_key_pressed('E'))
-        {
-            red(img);
-            cout << "Red channel only\n";
-        }
-
-        if (placingTri && is_key_pressed(256))
-        {
-            placingTri = false;
-            cout << "Triangle cancelled\n";
-        }
-
-        if (placingTri && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                triPts[triCount] = p;
-                triCount++;
-                if (triCount == 3)
-                {
-                    triangle(img, triPts[0].x, triPts[0].y, triPts[1].x, triPts[1].y,
-                             triPts[2].x, triPts[2].y, triFilled == 1, triThick,
-                             triR, triG, triB);
-                    placingTri = false;
-                }
-            }
-        }
-
-        if (is_key_pressed('K'))
-        {
-            cout << "Circle: filled(1/0) thickness red green blue (e.g. 0 3 0 0 255): ";
-            cin >> circleFilled >> circleThick >> circleR >> circleG >> circleB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type five numbers.\n";
-            }
-            else
-            {
-                placingCircle = true;
-                circleCentre.x = -1;
-                cout << "Click the centre, then click any point on the edge (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (placingCircle && is_key_pressed(256))
-        {
-            placingCircle = false;
-            cout << "Circle cancelled\n";
-        }
-
-        if (placingCircle && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (circleCentre.x == -1)
-                {
-                    circleCentre = p;
-                }
-                else
-                {
-                    double dx = p.x - circleCentre.x;
-                    double dy = p.y - circleCentre.y;
-                    int radius = (int)sqrt(dx * dx + dy * dy);
-                    circle(img, circleCentre.x, circleCentre.y, radius,
-                           circleFilled == 1, circleThick, circleR, circleG, circleB);
-                    placingCircle = false;
-                }
-            }
-        }
-
-        if (is_key_pressed('R'))
-        {
-            cout << "Rectangle: filled(1/0) thickness red green blue (e.g. 0 3 255 0 0): ";
-            cin >> rectFilled >> rectThick >> rectR >> rectG >> rectB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type five numbers.\n";
-            }
-            else
-            {
-                placingRect = true;
-                rectStart.x = -1;
-                cout << "Click the first corner, then the opposite corner (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (placingRect && is_key_pressed(256))
-        {
-            placingRect = false;
-            cout << "Rectangle cancelled\n";
-        }
-
-        if (placingRect && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (rectStart.x == -1)
-                {
-                    rectStart = p;
-                }
-                else
-                {
-                    rectangle(img, rectStart.x, rectStart.y, p.x, p.y,
-                              rectFilled == 1, rectThick, rectR, rectG, rectB);
-                    placingRect = false;
-                }
-            }
-        }
-
-        if (is_key_pressed('P'))
-        {
-            cout << "Shape: sides filled(1/0) thickness red green blue (e.g. 6 1 3 255 0 0): ";
-            cin >> shapeSides >> shapeFilled >> shapeThick >> shapeR >> shapeG >> shapeB;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type six numbers.\n";
-            }
-            else
-            {
-                placingShape = true;
-                shapeCentre.x = -1;
-                cout << "Click the centre, then click where a corner should be (Esc cancels)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (placingShape && is_key_pressed(256))
-        {
-            placingShape = false;
-            cout << "Shape cancelled\n";
-        }
-
-        if (placingShape && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (shapeCentre.x == -1)
-                {
-                    shapeCentre = p;
-                }
-                else
-                {
-                    double dx = p.x - shapeCentre.x;
-                    double dy = p.y - shapeCentre.y;
-                    int radius = (int)sqrt(dx * dx + dy * dy);
-                    shape(img, shapeCentre.x, shapeCentre.y, radius,
-                          shapeSides, shapeFilled == 1, shapeThick,
-                          shapeR, shapeG, shapeB);
-                    placingShape = false;
-                }
-            }
-        }
-
-        if (placingText && is_key_pressed(256))
-        {
-            placingText = false;
-            cout << "Text cancelled\n";
-        }
-
-        if (placingText && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            text(img, pendingText, p.x, p.y, textSize, textR, textG, textB);
-            placingText = false;
-        }
-
-        if (is_key_pressed('M'))
-        {
-            mirror(img, true);
-            cout << "Mirrored left-right\n";
-        }
-
-        if (is_key_pressed('V'))
-        {
-            mirror(img, false);
-            cout << "Flipped top-bottom\n";
-        }
-
-        if (is_key_pressed('O'))
-        {
-            char name[200];
-            cout << "Enter BMP file name (e.g. photo.bmp): ";
-            cin.getline(name, 200);
-            if (load_bmp(img, name))
-            {
-                cout << "Loaded " << name << " (" << img.W << "x" << img.H << ")\n";
-            }
-            else
-            {
-                cout << "Could not load " << name << " (needs a 24-bit BMP, max 1000x1000)\n";
-            }
-        }
-
-        if (is_key_pressed('S'))
-        {
-            int w, h;
-            cout << "Stretch to (width height), e.g. 400 300: ";
-            cin >> w >> h;
-            cin.ignore(1000, '\n');
-            stretch(img, w, h);
-            cout << "Image is now " << img.W << "x" << img.H << "\n";
-        }
-
-        if (is_key_pressed('C'))
-        {
-            int percent;
-            cout << "Scale by percent (50 = half, 200 = double): ";
-            cin >> percent;
-            cin.ignore(1000, '\n');
-            scale(img, percent);
-            cout << "Image is now " << img.W << "x" << img.H << "\n";
-        }
-
-        if (is_key_pressed('B'))
-        {
-            int t, r, g, b;
-            cout << "Border: thickness red green blue (e.g. 10 255 0 0): ";
-            cin >> t >> r >> g >> b;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type four numbers.\n";
-            }
-            else
-            {
-                border(img, t, r, g, b);
-                cout << "Border added\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        if (is_key_pressed('F'))
-        {
-            int t, r, g, b;
-            cout << "Frame: thickness red green blue (e.g. 30 139 69 19): ";
-            cin >> t >> r >> g >> b;
-            if (cin.fail())
-            {
-                cin.clear();
-                cout << "Please type four numbers.\n";
-            }
-            else if (frame(img, t, r, g, b))
-            {
-                cout << "Image is now " << img.W << "x" << img.H << "\n";
-            }
-            else
-            {
-                cout << "No room for a frame (max 1000x1000)\n";
-            }
-            cin.ignore(1000, '\n');
-        }
-
-        // is_mouse_left_pressed: true only in the one frame the button goes down
-        if (is_mouse_left_pressed())
-        {
-            Position pos = get_mouse_pos();
-            cout << "Clicked at " << pos.x << ", " << pos.y
-                 << " after " << get_time() << " seconds\n";
-        }
-
-        // is_mouse_left_down: true in EVERY frame while the button is held
-        if (is_mouse_left_down() && !cropping && !placingText && !placingShape && !placingRect && !placingCircle && !placingTri && !placingArc && !placingLine)
-        {
-            Position pos = get_mouse_pos();
-
-            // 5x5 patch (25 pixels around cursor), clamped to image bounds
-            int dy = -2;
-            while (dy <= 2)
-            {
-                int dx = -2;
-                while (dx <= 2)
-                {
-                    int px = pos.x + dx;
-                    int py = pos.y + dy;
-                    if (px >= 0 && px < img.W && py >= 0 && py < img.H)
+                    int needed = (tool == B_TRI) ? 3 : 2;
+                    if (clicks == needed)
                     {
-                        img.pic[py][px][0] = 255;
-                        img.pic[py][px][1] = 255;
-                        img.pic[py][px][2] = 0;
+                        clicks = 0;
+                        save_undo();
+
+                        int dx = pts[1].x - pts[0].x;
+                        int dy = pts[1].y - pts[0].y;
+                        int radius = (int)sqrt((double)(dx * dx + dy * dy));
+
+                        if (tool == B_LINE)
+                            line(canvas, pts[0].x, pts[0].y, pts[1].x, pts[1].y, thick, r, g, b);
+                        else if (tool == B_RECT)
+                            rectangle(canvas, pts[0].x, pts[0].y, pts[1].x, pts[1].y, fillOn, thick, r, g, b);
+                        else if (tool == B_TRI)
+                            triangle(canvas, pts[0].x, pts[0].y, pts[1].x, pts[1].y,
+                                     pts[2].x, pts[2].y, fillOn, thick, r, g, b);
+                        else if (tool == B_CIRCLE)
+                            circle(canvas, pts[0].x, pts[0].y, radius, fillOn, thick, r, g, b);
+                        else if (tool == B_ARC)
+                            arc(canvas, pts[0].x, pts[0].y, radius, arcStart, arcEnd, thick, r, g, b);
+                        else if (tool == B_SHAPE)
+                            shape(canvas, pts[0].x, pts[0].y, radius, sides, fillOn, thick, r, g, b);
+                        else if (tool == B_CROP)
+                        {
+                            int oldW = canvas.W;
+                            int oldH = canvas.H;
+                            crop(canvas, pts[0].x, pts[0].y, pts[1].x, pts[1].y);
+                            if (canvas.W == oldW && canvas.H == oldH)
+                                set_msg("NOTHING CROPPED. MIN 100X100");
+                            else
+                            {
+                                set_msg("CROPPED");
+                                tool = B_BRUSH;
+                            }
+                        }
                     }
-                    dx++;
-                }
-                dy++;
-            }
-        }
-
-        if (is_key_pressed('X'))
-        {
-            cropping = true;
-            cropStart.x = -1;
-            cout << "Crop: click the first corner, then the opposite corner (Esc cancels)\n";
-        }
-
-        if (cropping && is_key_pressed(256))
-        {
-            cropping = false;
-            cout << "Crop cancelled\n";
-        }
-
-        if (cropping && is_mouse_left_pressed())
-        {
-            Position p = get_mouse_pos();
-            if (p.x >= 0 && p.x < img.W && p.y >= 0 && p.y < img.H)
-            {
-                if (cropStart.x == -1)
-                {
-                    cropStart = p;
-                    cout << "First corner set at " << p.x << ", " << p.y << "\n";
-                }
-                else
-                {
-                    crop(img, cropStart.x, cropStart.y, p.x, p.y);
-                    cout << "Image is now " << img.W << "x" << img.H << "\n";
-                    cropping = false;
                 }
             }
         }
+
+        if (!inCanvas || !is_mouse_left_down())
+            painting = false;
+
+        compose();
     }
 
     return 0;

@@ -1,4 +1,6 @@
+// Roll number: bscs26064
 #include "picture.h"
+#include "helper.h"
 #include <cmath>
 
 void new_canvas(Picture &img, int width, int height, int r, int g, int b)
@@ -988,4 +990,278 @@ void red(Picture &img)
         }
         y++;
     }
+}
+
+static unsigned char under[80][700][3];
+
+static void save_under(const Picture &img, int x0, int y0, int w, int h)
+{
+    int y = 0;
+    while (y < h)
+    {
+        int x = 0;
+        while (x < w)
+        {
+            int px = x0 + x;
+            int py = y0 + y;
+            if (px >= 0 && px < img.W && py >= 0 && py < img.H)
+            {
+                int c = 0;
+                while (c < 3)
+                {
+                    under[y][x][c] = img.pic[py][px][c];
+                    c++;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
+
+static void restore_under(Picture &img, int x0, int y0, int w, int h)
+{
+    int y = 0;
+    while (y < h)
+    {
+        int x = 0;
+        while (x < w)
+        {
+            int px = x0 + x;
+            int py = y0 + y;
+            if (px >= 0 && px < img.W && py >= 0 && py < img.H)
+            {
+                int c = 0;
+                while (c < 3)
+                {
+                    img.pic[py][px][c] = under[y][x][c];
+                    c++;
+                }
+            }
+            x++;
+        }
+        y++;
+    }
+}
+
+static void draw_box(Picture &img, int bx, int by, int bw,
+                     const char *prompt, const char *shown, const char *hint)
+{
+    rectangle(img, bx, by, bx + bw - 1, by + 75, true, 1, 255, 255, 255);
+    rectangle(img, bx, by, bx + bw - 1, by + 75, false, 3, 0, 0, 0);
+    text(img, prompt, bx + 10, by + 8, 2, 0, 0, 0);
+    text(img, shown, bx + 10, by + 32, 2, 200, 0, 0);
+    text(img, hint, bx + 10, by + 60, 1, 90, 90, 90);
+}
+
+bool read_number(Picture &img, const char *prompt, int &value)
+{
+    char buf[8];
+    int len = 0;
+    buf[0] = '\0';
+
+    int plen = 0;
+    while (prompt[plen] != '\0')
+        plen++;
+    int bw = (plen + 1) * 12 + 20;
+    if (bw < 300)
+        bw = 300;
+    if (bw > 690)
+        bw = 690;
+    int bx = (img.W - bw) / 2;
+    if (bx < 0)
+        bx = 0;
+    int by = (img.H - 76) / 3;
+    if (by < 0)
+        by = 0;
+
+    save_under(img, bx, by, bw, 76);
+
+    bool accepted = false;
+    while (true)
+    {
+        draw_box(img, bx, by, bw, prompt, buf, "ENTER = OK   ESC = CANCEL");
+        rectangle(img, bx + 10 + len * 12, by + 48, bx + 19 + len * 12, by + 49, true, 1, 200, 0, 0);
+
+        bool open = display(img, 60);
+        restore_under(img, bx, by, bw, 76);
+        if (!open)
+            break;
+
+        int k = 0;
+        while (k <= 9)
+        {
+            if ((is_key_pressed('0' + k) || is_key_pressed(320 + k)) && len < 7)
+            {
+                buf[len] = '0' + k;
+                len++;
+                buf[len] = '\0';
+            }
+            k++;
+        }
+        if ((is_key_pressed(45) || is_key_pressed(333)) && len == 0)
+        {
+            buf[0] = '-';
+            len = 1;
+            buf[1] = '\0';
+        }
+        if (is_key_pressed(259) && len > 0)
+        {
+            len--;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(256))
+            break;
+
+        if (is_key_pressed(257) || is_key_pressed(335))
+        {
+            bool hasDigit = len > 1 || (len == 1 && buf[0] != '-');
+            if (hasDigit)
+            {
+                int sign = 1;
+                int start = 0;
+                if (buf[0] == '-')
+                {
+                    sign = -1;
+                    start = 1;
+                }
+                int number = 0;
+                int j = start;
+                while (j < len)
+                {
+                    number = number * 10 + (buf[j] - '0');
+                    j++;
+                }
+                value = sign * number;
+                accepted = true;
+                break;
+            }
+        }
+    }
+    return accepted;
+}
+
+bool read_text(Picture &img, const char *prompt, char *out, int maxLen)
+{
+    if (maxLen < 2)
+        return false;
+    if (maxLen > 100)
+        maxLen = 100;
+
+    char buf[100];
+    int len = 0;
+    buf[0] = '\0';
+
+    int plen = 0;
+    while (prompt[plen] != '\0')
+        plen++;
+    int bw = 24 * 12 + 30;
+    if ((plen + 1) * 12 + 20 > bw)
+        bw = (plen + 1) * 12 + 20;
+    if (bw > 690)
+        bw = 690;
+    int bx = (img.W - bw) / 2;
+    if (bx < 0)
+        bx = 0;
+    int by = (img.H - 76) / 3;
+    if (by < 0)
+        by = 0;
+
+    save_under(img, bx, by, bw, 76);
+
+    bool accepted = false;
+    while (true)
+    {
+        char shown[26];
+        int start = len > 24 ? len - 24 : 0;
+        int n = 0;
+        while (start + n < len)
+        {
+            shown[n] = buf[start + n];
+            n++;
+        }
+        shown[n] = '\0';
+
+        draw_box(img, bx, by, bw, prompt, shown, "ENTER = OK   ESC = CANCEL");
+        rectangle(img, bx + 10 + n * 12, by + 48, bx + 19 + n * 12, by + 49, true, 1, 200, 0, 0);
+
+        bool open = display(img, 60);
+        restore_under(img, bx, by, bw, 76);
+        if (!open)
+            break;
+
+        bool shift = is_key_down(340) || is_key_down(344);
+
+        int k = 0;
+        while (k < 26)
+        {
+            if (is_key_pressed('A' + k) && len < maxLen - 1)
+            {
+                buf[len] = shift ? ('A' + k) : ('a' + k);
+                len++;
+                buf[len] = '\0';
+            }
+            k++;
+        }
+        k = 0;
+        while (k <= 9)
+        {
+            if (is_key_pressed('0' + k) && len < maxLen - 1)
+            {
+                buf[len] = '0' + k;
+                len++;
+                buf[len] = '\0';
+            }
+            k++;
+        }
+        if (is_key_pressed(32) && len < maxLen - 1)
+        {
+            buf[len] = ' ';
+            len++;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(46) && len < maxLen - 1)
+        {
+            buf[len] = '.';
+            len++;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(44) && len < maxLen - 1)
+        {
+            buf[len] = ',';
+            len++;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(47) && len < maxLen - 1)
+        {
+            buf[len] = '/';
+            len++;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(45) && len < maxLen - 1)
+        {
+            buf[len] = shift ? '_' : '-';
+            len++;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(259) && len > 0)
+        {
+            len--;
+            buf[len] = '\0';
+        }
+        if (is_key_pressed(256))
+            break;
+        if ((is_key_pressed(257) || is_key_pressed(335)) && len > 0)
+        {
+            int j = 0;
+            while (j <= len)
+            {
+                out[j] = buf[j];
+                j++;
+            }
+            accepted = true;
+            break;
+        }
+    }
+    return accepted;
 }
