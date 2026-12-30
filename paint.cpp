@@ -753,7 +753,7 @@ int main()
 
 /*
 Build and run on Windows (in the w64devkit terminal that comes with the raylib installer):
-g++ paint.cpp helper.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
+g++ paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
 ./paint_app.exe
 
 Build and run on macOS:
@@ -761,6 +761,6 @@ g++ -std=c++17 paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app -I$(brew 
 ./paint_app
 
 Build and run on Linux:
-g++ -std=c++17 -O2 paint.cpp helper.cpp -o paint_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+g++ -std=c++17 -O2 paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
 ./paint_app
 */
