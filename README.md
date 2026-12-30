@@ -1,8 +1,8 @@
 # CS26B Paint Project
 
-**Name:**
+**Name:** Ahmad Siddique
 
-**Roll Number:**
+**Roll Number:** bscs26064
 
 **Deadline:** 16 December 2026
 
@@ -123,16 +123,47 @@ will lose these marks.
 
 **How to use my program (controls):**
 
-- 
+- Build and run on Windows (in the w64devkit terminal that comes with the raylib installer):
+g++ paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app.exe -IC:/raylib/raylib/src -LC:/raylib/raylib/src -lraylib -lopengl32 -lgdi32 -lwinmm
+./paint_app.exe
+
+- Build and run on macOS:
+g++ -std=c++17 paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app -I$(brew --prefix)/include -L$(brew --prefix)/lib -lraylib
+./paint_app
+
+- Build and run on Linux:
+g++ -std=c++17 -O2 paint.cpp helper.cpp picture.cpp bonus.cpp -o paint_app -lraylib -lGL -lm -lpthread -ldl -lrt -lX11
+./paint_app
 
 **Features that work:**
 
-- 
+1. Stretch: resize to a new width and height independently, so proportions can change.
+2. Scale: resize by a percentage, keeping proportions.
+3. Crop: click two corners to keep only that rectangle.
+4. Mirror: flip left-right (MIRROR) or top-bottom (FLIP).
+5. Tint: mix the whole image with the selected colour at a chosen strength (0-100).
+6. Grey: convert the image to greyscale using brightness-weighted averaging.
+7. Red: keep only the red channel.
+8. Border: coloured strip painted along the inside edges.
+9. Frame: grows the image and adds a coloured frame around it with a darker inner edge. It shrinks the picture if needed to fit the window.
+10. Text: built-in 5x7 pixel font (letters, digits and ! , - . : ?), with adjustable size and colour, placed by clicking.
+11. Line: thickness and colour, click start and end.
+12. Rectangle: outline or filled.
+13. Circle: outline (ring) or filled, click centre then edge.
+14. Triangle: outline or filled, click three corners in any order.
+15. Arc: part of a circle between two chosen angles.
+16. Shape: regular polygons with 3-20 sides, outline or filled.
+17. read_number: on-canvas number entry box with Backspace, negative numbers, keypad support, Enter to accept (with pre-filled defaults) and Esc to cancel.
 
 **Extra features (bonus):**
 
-- 
+- Flood fill (BUCKET): click an area and every connected region of similar colour takes the selected colour. It uses an explicit stack with no recursion.
+- Eyedropper (PICK): click any pixel to copy its colour into the current colour.
+- RGB slider colour picker: three draggable R, G, B bars with live values and a preview swatch, so any of 16 million colours can be chosen.
+- Save to BMP (SAVE): writes the canvas to a 24-bit BMP, adding .bmp if missing. It also lets you test the loader by saving and reopening.
+- Pixelate (PIXEL): replaces each block of pixels with its average colour, with a chosen block size.
 
 **Known problems / things that do not work:**
 
-- 
+- BMPS wider r taller than 1000 are rejected
+
